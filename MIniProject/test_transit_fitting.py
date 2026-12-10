@@ -25,9 +25,8 @@ def test_parameter_recovery(noise):
     rng = np.random.default_rng(42)
 
     # Generate synthetic transit
-    flux = np.ones(count)
-    flux += rng.normal(0, noise, size=count)
-    flux[true_start:true_start + true_duration] -= true_depth
+    flux = tf.generate_flux(count, true_start, true_duration, 
+                            true_depth, noise, rng)
 
     # Fit transit
     sigma = tf.estimate_sigma(flux)
@@ -126,3 +125,52 @@ def test_algorithm_equivalence():
     # Depth and chi-square
     assert result_ref[2:] == pytest.approx(result_win[2:])
 
+def test_fitter_noise():
+
+    rng = np.random.default_rng(8225094)
+
+    date = np.arange(720)
+    flux = 1 + rng.normal(0, 0.03, size=len(date))
+
+    detected, start, end, depth, delta_chi = \
+        tf.fit_transit(date, flux)
+
+    assert not detected
+    assert start is None
+    assert end is None
+    assert depth is None
+    assert delta_chi < 50
+
+def test_fitter_transit():
+    true_start = 0.3
+    true_end = 0.35
+    true_depth = 0.01
+    interval_start = 0
+    interval_end = 1
+    interval_length = interval_end - interval_start
+    duration = (true_end - true_start)
+    count = 1000
+    date = np.linspace(interval_start, interval_end, count)
+
+    rng = np.random.default_rng(42)
+
+    # Generate synthetic transit
+    # now we need to transform to indices
+    start_ind = int((true_start - interval_start) * count)
+    duration_ind = int((true_end - true_start) * count)
+
+    flux = tf.generate_flux(len(date), start_ind, duration_ind, 
+                            true_depth, 0.005, rng)
+
+    detected, start, end, depth, chi = \
+        tf.fit_transit(date, flux)
+
+    # Verify parameter recovery
+
+    assert detected == True
+
+    assert depth == pytest.approx(true_depth, rel=0.15)
+
+    assert start == pytest.approx(true_start, rel=0.15)
+
+    assert end == pytest.approx(true_end, rel=0.15)    

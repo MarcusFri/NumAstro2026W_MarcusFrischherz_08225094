@@ -15,6 +15,18 @@ def estimate_sigma(flux):
         scale="normal"
     ) / np.sqrt(2)
 
+def generate_flux(count, startT, duration, depth, noise, rng):
+    """
+    Generate synthetic transit data with Gaussian noise.
+    """
+
+    flux = np.ones(count)
+    flux += rng.normal(0, noise, size=count)
+
+    flux[startT:startT + duration] -= depth
+
+    return flux
+
 def chi_sq(flux, startT, dur, sigma):
     """
     Calculate chi-square and optimal transit depth for a
@@ -193,3 +205,30 @@ def find_best_chi2_windows(flux, sigma, do_plot=False):
         plt.show()
     
     return best_start, best_duration, best_depth, best_chi
+
+def fit_transit(date, flux, sigma=None, chi_threshold=50):
+    """
+    Fit a rectangular transit model and evaluate its significance.
+
+    If sigma is not provided, estimate the noise level
+    directly from the flux data.
+    """
+
+    if sigma is None:
+        sigma = estimate_sigma(flux)
+
+    if not np.isfinite(sigma) or sigma <= 0:
+        raise ValueError("Sigma must be finite and positive.")
+
+    best_start, best_duration, best_depth, best_chi = \
+        find_best_chi2_windows(flux, sigma, do_plot=False)
+
+    chi_null = np.sum(((flux - 1) / sigma)**2)
+    delta_chi = chi_null - best_chi
+
+    if delta_chi >= chi_threshold:
+        return True, date[best_start], \
+            date[best_start + best_duration - 1], \
+            best_depth, delta_chi
+
+    return False, None, None, None, delta_chi
