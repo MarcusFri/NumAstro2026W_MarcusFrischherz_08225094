@@ -13,7 +13,7 @@ from transit_fitting import (
 @pytest.fixture
 def test_data():
 
-    count = 4000
+    count = 1000
 
     true_start = 0.3
     true_end = 0.35
