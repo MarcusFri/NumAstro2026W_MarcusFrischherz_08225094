@@ -160,7 +160,7 @@ def test_fitter_transit():
     duration_ind = round((true_end - true_start) / dt)
 
     # Generate synthetic transit
-    flux = generate_flux(
+    flux = tf.generate_flux(
         count, start_ind, duration_ind,
         true_depth, 0.005, rng
     )
