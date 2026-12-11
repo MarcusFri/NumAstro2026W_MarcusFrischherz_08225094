@@ -145,22 +145,25 @@ def test_fitter_transit():
     true_start = 0.3
     true_end = 0.35
     true_depth = 0.01
+
     interval_start = 0
     interval_end = 1
-    interval_length = interval_end - interval_start
-    duration = (true_end - true_start)
     count = 1000
+
     date = np.linspace(interval_start, interval_end, count)
+    dt = date[1] - date[0]
 
     rng = np.random.default_rng(42)
 
-    # Generate synthetic transit
-    # now we need to transform to indices
-    start_ind = int((true_start - interval_start) * count)
-    duration_ind = int((true_end - true_start) * count)
+    # Transform to indices
+    start_ind = round((true_start - interval_start) / dt)
+    duration_ind = round((true_end - true_start) / dt)
 
-    flux = tf.generate_flux(len(date), start_ind, duration_ind, 
-                            true_depth, 0.005, rng)
+    # Generate synthetic transit
+    flux = generate_flux(
+        count, start_ind, duration_ind,
+        true_depth, 0.005, rng
+    )
 
     detected, start, end, depth, chi = \
         tf.fit_transit(date, flux)

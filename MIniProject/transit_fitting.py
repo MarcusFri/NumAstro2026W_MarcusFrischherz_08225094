@@ -3,6 +3,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import chi2, median_abs_deviation
 from numpy.lib.stride_tricks import sliding_window_view
+from codetiming import Timer
+from contextlib import nullcontext
 
 # Investigate noise
 def estimate_sigma(flux):
@@ -80,47 +82,65 @@ def chi_sq_windows(flux, dur, sigma):
 
     return chis, depths
 
-def find_best_chi2(flux, sigma, do_plot=False):
+def find_best_chi2(flux, sigma, do_plot=False, profile=False):
     """ 
     Find the best fitting model for a given flux
     """
-    count = len(flux)
-    # Sampling of transit start times
-    time_grid = np.arange(0, count)
+    def phase(name):
+        if profile:
+            return Timer(
+                name=f"grid.{name}",
+                logger=None
+            )
+        return nullcontext()
 
-    # Sampling of transit durations
-    dur_min = 3
-    dur_max = count // 2
+    with phase("0_grid"):   
 
-    dur_grid = np.arange(dur_min, dur_max + 1)
+        count = len(flux)
+        # Sampling of transit start times
+        time_grid = np.arange(0, count)
 
-    # Generate parameter meshgrid
-    start, duration = np.meshgrid(time_grid, dur_grid)
+        # Sampling of transit durations
+        dur_min = 3
+        dur_max = count // 2
 
-    # Initialize result arrays
-    chi = np.full(start.shape, np.inf)
-    depth = np.full(start.shape, np.nan)
+        dur_grid = np.arange(dur_min, dur_max + 1)
 
-    # Evaluate all parameter combinations
-    for idx in np.ndindex(start.shape):
+        # Generate parameter meshgrid
+        start, duration = np.meshgrid(time_grid, dur_grid)
 
-        s = start[idx]
-        d = duration[idx]
+    with phase("1_init"):
 
-        # Skip physically invalid transit intervals
-        if s + d > count:
-            continue
+        # Initialize result arrays
+        chi = np.full(start.shape, np.inf)
+        depth = np.full(start.shape, np.nan)
 
-        chi[idx], depth[idx] = chi_sq(flux, s, d, sigma)
+    with phase("2_evaluation"):
 
-    # Find the index of the minimum chi-square
-    best_idx = np.unravel_index(np.argmin(chi), chi.shape)
+        # Evaluate all parameter combinations
+        for idx in np.ndindex(start.shape):
 
-    # Extract best-fitting parameters
-    best_start = start[best_idx]
-    best_duration = duration[best_idx]
-    best_depth = depth[best_idx]
-    best_chi = chi[best_idx]
+            s = start[idx]
+            d = duration[idx]
+
+            # Skip physically invalid transit intervals
+            if s + d > count:
+                continue
+
+            chi[idx], depth[idx] = chi_sq(flux, s, d, sigma)
+
+    with phase("3_minimum"):
+
+        # Find the index of the minimum chi-square
+        best_idx = np.unravel_index(np.argmin(chi), chi.shape)
+
+    with phase("4_extraction"):
+
+        # Extract best-fitting parameters
+        best_start = start[best_idx]
+        best_duration = duration[best_idx]
+        best_depth = depth[best_idx]
+        best_chi = chi[best_idx]
 
     if do_plot:
         plt.pcolormesh(
@@ -144,45 +164,63 @@ def find_best_chi2(flux, sigma, do_plot=False):
     
     return best_start, best_duration, best_depth, best_chi
 
-def find_best_chi2_windows(flux, sigma, do_plot=False):
+def find_best_chi2_windows(flux, sigma, do_plot=False, profile=False):
     """ 
     Find the best fitting model for a given flux
     using the sliding window mechanism
     """
-    count = len(flux)
-
-    # Sampling of transit start times
-    time_grid = np.arange(0, count)
-
-    # Sampling of transit durations
-    dur_min = 3
-    dur_max = count // 2
-
-    dur_grid = np.arange(dur_min, dur_max + 1)
-
-    # Generate parameter meshgrid
-    start, duration = np.meshgrid(time_grid, dur_grid)
-
-    # Initialize result arrays
-    chi = np.full(start.shape, np.inf)
-    depth = np.full(start.shape, np.nan)
-
-    for i, d in enumerate(dur_grid):
-
-        chis_w, depths_w = chi_sq_windows(flux, d, sigma)
-
-        chi[i, :len(chis_w)] = chis_w
-        depth[i, :len(depths_w)] = depths_w
+    def phase(name):
+        if profile:
+            return Timer(
+                name=f"window.{name}",
+                logger=None
+            )
+        return nullcontext()
     
-    # Find the index of the minimum chi-square
-    # we are simply looking for the cell with the smallest value of chi
-    best_idx = np.unravel_index(np.argmin(chi), chi.shape)
+    with phase("0_grid"):
 
-    # Extract best-fitting parameters
-    best_start = start[best_idx]
-    best_duration = duration[best_idx]
-    best_depth = depth[best_idx]
-    best_chi = chi[best_idx]
+        count = len(flux)
+
+        # Sampling of transit start times
+        time_grid = np.arange(0, count)
+
+        # Sampling of transit durations
+        dur_min = 3
+        dur_max = count // 2
+
+        dur_grid = np.arange(dur_min, dur_max + 1)
+
+        # Generate parameter meshgrid
+        start, duration = np.meshgrid(time_grid, dur_grid)
+
+    with phase("1_init"):
+
+        # Initialize result arrays
+        chi = np.full(start.shape, np.inf)
+        depth = np.full(start.shape, np.nan)
+
+    with phase("2_evaluation"):
+
+        for i, d in enumerate(dur_grid):
+
+            chis_w, depths_w = chi_sq_windows(flux, d, sigma)
+
+            chi[i, :len(chis_w)] = chis_w
+            depth[i, :len(depths_w)] = depths_w
+    
+    with phase("3_minimum"):
+    
+        # Find the index of the minimum chi-square
+        # we are simply looking for the cell with the smallest value of chi
+        best_idx = np.unravel_index(np.argmin(chi), chi.shape)
+
+    with phase("4_extraction"):
+
+        # Extract best-fitting parameters
+        best_start = start[best_idx]
+        best_duration = duration[best_idx]
+        best_depth = depth[best_idx]
+        best_chi = chi[best_idx]
 
     if do_plot:
         plt.pcolormesh(
