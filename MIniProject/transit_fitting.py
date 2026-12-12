@@ -11,6 +11,8 @@ def estimate_sigma(flux):
     """
     Robustly estimate the standard deviation of Gaussian
     measurement noise using consecutive flux differences.
+    IN:    array with flux value
+    OUT:   standard deviation 
     """
     return median_abs_deviation(
         np.diff(flux),
@@ -20,6 +22,15 @@ def estimate_sigma(flux):
 def generate_flux(count, startT, duration, depth, noise, rng):
     """
     Generate synthetic transit data with Gaussian noise.
+    IN:
+        number of points
+        start time (index in flux array)
+        duration (delta in index)
+        depth of transit
+        noise level
+        random number generator
+    OUT:
+        array of flux values
     """
 
     flux = np.ones(count)
@@ -34,6 +45,14 @@ def chi_sq(flux, startT, dur, sigma):
     Calculate chi-square and optimal transit depth for a
     transit starting at index startT with duration dur
     (measured in number of data points).
+    IN:
+        array with flux levels
+        start time (index in array)
+        duration (delta in index)
+        noise level (standard deviation) in flux
+    OUT:
+        chi^2 of flux with the modelled transit
+        estimated depth of transit
     """
 
     # Extract in-transit measurements
@@ -60,6 +79,13 @@ def chi_sq_windows(flux, dur, sigma):
     """
     Calculate chi-square and optimal transit depth
     for all possible start indices at a fixed duration.
+    IN:
+        array with flux levels
+        duration (delta in index)
+        noise level (standard deviation) in flux
+    OUT:
+        chi^2 of flux with the modelled transit (array for all start times)
+        estimated depth of transit (array for all start times)    
     """
 
     chi_null = np.sum(((flux - 1) / sigma)**2)
@@ -85,6 +111,16 @@ def chi_sq_windows(flux, dur, sigma):
 def find_best_chi2(flux, sigma, do_plot=False, profile=False):
     """ 
     Find the best fitting model for a given flux
+    IN:
+        array with flux levels
+        noise level (standard deviation) in flux
+        do_plot (boolean, default False): create a plot och chi^2
+        profile (boolean, default False): create performance profile
+    OUT:
+        estimated stat time (index in flux)
+        estimated duration (delta in index)
+        estimated depth of transit (array for all start times) 
+        chi^2 of best transit model
     """
     def phase(name):
         if profile:
@@ -168,6 +204,16 @@ def find_best_chi2_windows(flux, sigma, do_plot=False, profile=False):
     """ 
     Find the best fitting model for a given flux
     using the sliding window mechanism
+    IN:
+        array with flux levels
+        noise level (standard deviation) in flux
+        do_plot (boolean, default False): create a plot och chi^2
+        profile (boolean, default False): create performance profile
+    OUT:
+        estimated stat time (index in flux)
+        estimated duration (delta in index)
+        estimated depth of transit (array for all start times) 
+        chi^2 of best transit model
     """
     def phase(name):
         if profile:
@@ -250,6 +296,23 @@ def fit_transit(date, flux, sigma=None, chi_threshold=50):
 
     If sigma is not provided, estimate the noise level
     directly from the flux data.
+    IN:
+        array of start times
+        array of flux values
+        standard deviation of flux, or None (default)
+            when None is passed, the function will estimate the noise
+        detection threshold on required chi^2 improvement (default = 50)
+    OUT:
+        detected a transit (boolean)
+        if YES:
+            date value of estimated start
+            end date value of transit
+            estimated depth
+        if NO:
+            None
+            None
+            None
+        chi^ improvement
     """
 
     if sigma is None:
